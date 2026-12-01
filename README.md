@@ -1,7 +1,12 @@
 # Ember Hollow
 
+[![make.fun · best-survival-game-20261130-2200](https://make.fun/badge/best-survival-game-20261130-2200.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![rank](https://make.fun/badge/best-survival-game-20261130-2200/bimaadijaya007/ember-hollow/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![reward](https://make.fun/badge/best-survival-game-20261130-2200/bimaadijaya007/ember-hollow/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+
 A small survival game in a single HTML page, built for make.fun's
-"Make the best survival game" bounty. No build step, no network: open
+"Make the best survival game" bounty
+([the bounty on make.fun](https://make.fun/bounty/best-survival-game-20261130-2200)). No build step, no network: open
 `game/index.html` in a desktop browser (or serve the folder with
 `node serve.ts` and visit http://localhost:8080) and play.
 
