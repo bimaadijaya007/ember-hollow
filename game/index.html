@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ember Hollow — Survival</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body{margin:0;background:#0d1a12;color:#e8f0e4;font-family:system-ui,sans-serif;text-align:center}
+  canvas{display:block;margin:12px auto;background:#2e6b34;border:3px solid #1c3a22;border-radius:8px;max-width:96vw}
+  #hud{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-weight:600}
+  #help{max-width:960px;margin:0 auto 16px;color:#bcd6b4;font-size:14px;line-height:1.5}
+  b{color:#ffd166}
+</style>
+</head>
+<body>
+<h1>🌲 Ember Hollow — Survival</h1>
+<div id="hud">
+  <span>❤️ Health <b id="hp">100</b></span>
+  <span>🍖 Hunger <b id="hu">100</b></span>
+  <span>🪵 Wood <b id="wd">0</b></span>
+  <span>🪨 Stone <b id="st">0</b></span>
+  <span>🫐 Berries <b id="be">0</b></span>
+  <span>🔥 Campfires <b id="cf">0</b></span>
+  <span>☀️ <b id="day">Day 1 — Morning</b></span>
+</div>
+<canvas id="g" width="960" height="540"></canvas>
+<p id="help"><b>Move:</b> WASD / Arrow keys &nbsp;•&nbsp; <b>Gather:</b> walk into a tree / rock / berry bush, press <b>E</b> &nbsp;•&nbsp;
+<b>Eat berry:</b> press <b>Q</b> (+25 hunger) &nbsp;•&nbsp; <b>Build campfire:</b> press <b>B</b> (5 wood + 2 stone — light keeps wolves away, restores health nearby) &nbsp;•&nbsp;
+<b>Attack wolf:</b> press <b>Space</b> near a wolf &nbsp;•&nbsp; <b>Goal:</b> survive until dawn of Day 3. Hunger drains health when empty; wolves hunt at night.</p>
+<script>
+"use strict";
+// Ember Hollow — original single-file survival game, no network, no external assets.
+const cv=document.getElementById("g"),ctx=cv.getContext("2d");
+const W=960,H=540;
+let px=480,py=270,face=1,keys={},msg="",msgT=0;
+let hp=100,hu=100,wood=0,stone=0,berry=0,fires=0,day=1,t=0,over=false,won=false;
+let trees=[],rocks=[],bushes=[],wolves=[],campfires=[];
+function rnd(a,b){return a+Math.random()*(b-a)}
+function spawnWorld(){
+  trees=[];rocks=[];bushes=[];
+  for(let i=0;i<14;i++)trees.push({x:rnd(40,920),y:rnd(60,500),n:3});
+  for(let i=0;i<8;i++)rocks.push({x:rnd(40,920),y:rnd(60,500),n:2});
+  for(let i=0;i<10;i++)bushes.push({x:rnd(40,920),y:rnd(60,500),n:2});
+}
+spawnWorld();
+function say(s){msg=s;msgT=180}
+function nearest(list,d){let best=null,bd=1e9;for(const o of list){const dd=Math.hypot(o.x-px,o.y-py);if(dd<d&&dd<bd){bd=dd;best=o}}return best}
+function isNight(){const c=(t%60)/60;return c>0.55}
+function phase(){const c=(t%60)/60;return c<0.25?"Morning":c<0.55?"Afternoon":c<0.8?"Night":"Late night"}
+addEventListener("keydown",e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key===" ")e.preventDefault();
+  if(over||won)return;
+  if(e.key.toLowerCase()==="e"){
+    let o=nearest(trees,46);
+    if(o&&o.n>0){o.n--;wood++;say("Gathered wood! 🪵 "+wood);return}
+    o=nearest(rocks,46);
+    if(o&&o.n>0){o.n--;stone++;say("Gathered stone! 🪨 "+stone);return}
+    o=nearest(bushes,46);
+    if(o&&o.n>0){o.n--;berry++;say("Picked berries! 🫐 "+berry);return}
+    say("Nothing to gather here — walk up to a tree, rock or bush.");
+  }
+  if(e.key.toLowerCase()==="q"){
+    if(berry>0){berry--;hu=Math.min(100,hu+25);say("Ate a berry. Hunger +25.");}
+    else say("No berries — pick some from a bush first (E).");
+  }
+  if(e.key.toLowerCase()==="b"){
+    if(wood>=5&&stone>=2){wood-=5;stone-=2;fires++;campfires.push({x:px+30*face,y:py});say("Campfire built! 🔥 Wolves keep their distance.");}
+    else say("Need 5 wood + 2 stone for a campfire. You have "+wood+" wood, "+stone+" stone.");
+  }
+  if(e.key===" "){
+    let hit=false;
+    for(const w of wolves){if(Math.hypot(w.x-px,w.y-py)<60){w.hp-=2;hit=true;if(w.hp<=0)w.dead=true}}
+    wolves=wolves.filter(w=>!w.dead);
+    say(hit?"You drove the wolf back!":"Swung at empty air.");
+  }
+});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+function step(){
+  if(over||won)return;
+  t+=1/60;
+  const sp=2.6;
+  let dx=(keys["d"]||keys["arrowright"]?1:0)-(keys["a"]||keys["arrowleft"]?1:0);
+  let dy=(keys["s"]||keys["arrowdown"]?1:0)-(keys["w"]||keys["arrowup"]?1:0);
+  if(dx||dy){const m=Math.hypot(dx,dy);px=Math.max(20,Math.min(W-20,px+dx/m*sp));py=Math.max(40,Math.min(H-20,py+dy/m*sp));face=dx?Math.sign(dx):face}
+  if(Math.floor(t*60)%60===0){hu=Math.max(0,hu-1);if(hu===0)hp=Math.max(0,hp-2)}
+  // day rollover
+  if(t>=day*60){day++;say(day>=4?"":"🌅 Day "+day+" dawns. Keep going!");if(day>=4){won=true}}
+  // wolves at night
+  if(isNight()&&wolves.length<2&&Math.random()<0.004)wolves.push({x:rnd(0,960),y:rnd(60,500),hp:3});
+  for(const w of wolves){
+    const d=Math.hypot(px-w.x,py-w.y),nearFire=campfires.some(f=>Math.hypot(f.x-w.x,f.y-w.y)<90);
+    if(d>10&&!nearFire){w.x+=(px-w.x)/d*1.4;w.y+=(py-w.y)/d*1.4}
+    if(d<26){hp=Math.max(0,hp-0.25);if(Math.random()<0.02)say("A wolf is biting you! Attack with Space or run to a campfire!")}
+  }
+  // campfire heals
+  if(campfires.some(f=>Math.hypot(f.x-px,f.y-py)<90))hp=Math.min(100,hp+0.05);
+  if(hp<=0)over=true;
+  if(msgT>0)msgT--;
+}
+function draw(){
+  const night=isNight();
+  ctx.fillStyle=night?"#12261a":"#2e6b34";ctx.fillRect(0,0,W,H);
+  // ground patches
+  ctx.fillStyle=night?"#1a3a24":"#3a7d3f";
+  for(let i=0;i<20;i++){ctx.beginPath();ctx.ellipse((i*197)%960,(i*131)%540+40,60,18,0,0,7);ctx.fill()}
+  for(const o of trees){if(o.n<=0)continue;ctx.fillStyle="#5b3a1e";ctx.fillRect(o.x-5,o.y,10,26);ctx.fillStyle=night?"#14401c":"#1f7a2e";ctx.beginPath();ctx.arc(o.x,o.y-8,24,0,7);ctx.fill()}
+  for(const o of rocks){if(o.n<=0)continue;ctx.fillStyle="#8a8f96";ctx.beginPath();ctx.arc(o.x,o.y,16,0,7);ctx.fill()}
+  for(const o of bushes){if(o.n<=0)continue;ctx.fillStyle="#2c8a3a";ctx.beginPath();ctx.arc(o.x,o.y,16,0,7);ctx.fill();ctx.fillStyle="#7b2fbe";ctx.beginPath();ctx.arc(o.x-6,o.y-4,4,0,7);ctx.arc(o.x+6,o.y+2,4,0,7);ctx.fill()}
+  for(const f of campfires){ctx.fillStyle="#ff8c1a";ctx.beginPath();ctx.arc(f.x,f.y,14+Math.random()*4,0,7);ctx.fill();ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(f.x,f.y-4,7,0,7);ctx.fill()}
+  for(const w of wolves){ctx.fillStyle="#5a5f6b";ctx.beginPath();ctx.ellipse(w.x,w.y,20,11,0,0,7);ctx.fill();ctx.fillStyle="#ff4444";ctx.beginPath();ctx.arc(w.x+12,w.y-3,3,0,7);ctx.fill()}
+  // player
+  ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(px,py-14,11,0,7);ctx.fill();
+  ctx.fillStyle="#2563eb";ctx.fillRect(px-11,py-6,22,26);
+  ctx.fillStyle="#1e3a8a";ctx.fillRect(px-11,py+18,8,12);ctx.fillRect(px+3,py+18,8,12);
+  // night overlay + message
+  if(night){ctx.fillStyle="rgba(4,8,30,0.35)";ctx.fillRect(0,0,W,H)}
+  ctx.fillStyle="#fff";ctx.font="bold 16px system-ui";ctx.textAlign="center";
+  if(msgT>0)ctx.fillText(msg,W/2,28);
+  if(over){ctx.fillStyle="rgba(0,0,0,0.7)";ctx.fillRect(0,0,W,H);ctx.fillStyle="#ff6b6b";ctx.font="bold 34px system-ui";ctx.fillText("You did not survive Ember Hollow",W/2,H/2-10);ctx.fillStyle="#fff";ctx.font="16px system-ui";ctx.fillText("Reached Day "+day+" — refresh to try again.",W/2,H/2+24)}
+  if(won){ctx.fillStyle="rgba(0,0,0,0.7)";ctx.fillRect(0,0,W,H);ctx.fillStyle="#ffd166";ctx.font="bold 34px system-ui";ctx.fillText("🏆 You survived 3 days in Ember Hollow!",W/2,H/2-10);ctx.fillStyle="#fff";ctx.font="16px system-ui";ctx.fillText("Health "+Math.round(hp)+" • Campfires built: "+fires,W/2,H/2+24)}
+  document.getElementById("hp").textContent=Math.round(hp);
+  document.getElementById("hu").textContent=Math.round(hu);
+  document.getElementById("wd").textContent=wood;
+  document.getElementById("st").textContent=stone;
+  document.getElementById("be").textContent=berry;
+  document.getElementById("cf").textContent=fires;
+  document.getElementById("day").textContent="Day "+Math.min(day,3)+" — "+phase();
+}
+(function loop(){step();draw();requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>
